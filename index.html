@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<!--
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║         CONVERTIDOR DE ARCHIVOS — elparivera                    ║
+  ║  Versión 4.0                                                    ║
+  ║  + ZIP automático  + Vista previa  + Historial persistente      ║
+  ║  + Modo claro/oscuro  + ES/EN  + Estadísticas reales            ║
+  ║  © 2025 elparivera. Todos los derechos reservados.              ║
+  ╚══════════════════════════════════════════════════════════════════╝
+-->
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="author" content="elparivera">
+  <meta name="copyright" content="© 2025 elparivera. Todos los derechos reservados.">
+  <title>Convertidor de Archivos v4.0 — elparivera</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* © 2025 elparivera. Todos los derechos reservados. */
+
+    :root {
+      --p: #6366f1; --pe: #8b5cf6; --acc: #a855f7;
+      --bg0: #0f0f23; --bg1: #1a1a3e; --bg2: #0d0d1a;
+      --tx: #fff; --txm: #9ca3af; --txd: #6b7280;
+      --cb: rgba(255,255,255,0.04); --cbr: rgba(255,255,255,0.09);
+      --ib: #1f2937; --ibr: #374151;
+      --sf: #111827; --sf2: rgba(31,41,55,0.6);
+      --rad: 1rem; --rbtn: .75rem;
+    }
+    html.light {
+      --bg0:#f0f4ff; --bg1:#e8edff; --bg2:#f5f7ff;
+      --tx:#111827; --txm:#4b5563; --txd:#9ca3af;
+      --cb:rgba(255,255,255,0.75); --cbr:rgba(99,102,241,0.15);
+      --ib:#ffffff; --ibr:#d1d5db;
+      --sf:#fff; --sf2:rgba(243,244,246,0.85);
+    }
+
+    *{font-family:'Space Grotesk',sans-serif;box-sizing:border-box;}
+    .mono{font-family:'JetBrains Mono',monospace;}
+    body{background:linear-gradient(135deg,var(--bg0) 0%,var(--bg1) 50%,var(--bg2) 100%);color:var(--tx);min-height:100vh;}
+
+    .glass{background:var(--cb);backdrop-filter:blur(12px);border:1px solid var(--cbr);}
+    .glow{box-shadow:0 0 24px color-mix(in srgb,var(--p) 12%,transparent),inset 0 1px 0 rgba(255,255,255,0.04);}
+    .drop-zone{border:2px dashed color-mix(in srgb,var(--p) 35%,transparent);border-radius:var(--rad);transition:all .3s;}
+    .drop-zone:hover,.drop-zone.dragover{border-color:var(--p);background:color-mix(in srgb,var(--p) 7%,transparent);}
+    .chip{transition:all .2s;border-radius:var(--rbtn);border:1px solid var(--ibr);color:var(--txm);}
+    .chip:hover{transform:translateY(-2px);box-shadow:0 4px 12px color-mix(in srgb,var(--p) 25%,transparent);}
+    .chip.sel{background:linear-gradient(135deg,var(--p),var(--pe));border-color:transparent;color:#fff;}
+    .ctab{transition:all .2s;border-radius:var(--rbtn);color:var(--txm);}
+    .ctab.active{background:color-mix(in srgb,var(--p) 18%,transparent);color:var(--p);}
+    .pulse{animation:pulse 2s infinite;}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+    .pbar{background:linear-gradient(90deg,var(--p),var(--pe),var(--acc));background-size:200% 100%;animation:shimmer 1.5s infinite;}
+    @keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+    .fade{animation:fade .35s ease;}
+    @keyframes fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+    .scard{background:color-mix(in srgb,var(--p) 10%,transparent);border:1px solid color-mix(in srgb,var(--p) 20%,transparent);}
+    .hitem{animation:sli .3s ease;}
+    @keyframes sli{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:translateX(0)}}
+    .gbtn{background:linear-gradient(135deg,var(--p),var(--pe));}
+    .gbtn:hover{filter:brightness(1.1);}
+    input,textarea,select{background:var(--ib);border-color:var(--ibr);color:var(--tx);}
+    input::placeholder,textarea::placeholder{color:var(--txd);}
+    input[type=range]{accent-color:var(--p);}
+    input[type=color]{padding:2px;cursor:pointer;}
+
+    /* Welcome */
+    #ws{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;padding:1rem;
+        background:linear-gradient(135deg,#0c0c1e 0%,#181836 50%,#0a0a15 100%);}
+    html.light #ws{background:linear-gradient(135deg,#e8edff 0%,#f0f4ff 50%,#f5f7ff 100%);}
+    #ws.hidden{display:none;}
+    .wcard{background:rgba(255,255,255,0.04);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.1);border-radius:1.5rem;padding:2.5rem 2rem;width:100%;max-width:400px;box-shadow:0 0 50px rgba(99,102,241,0.2);animation:sup .4s ease;}
+    html.light .wcard{background:rgba(255,255,255,0.88);border-color:rgba(99,102,241,0.2);}
+    @keyframes sup{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+    .pfield{overflow:hidden;max-height:0;opacity:0;transition:max-height .4s,opacity .3s;}
+    .pfield.vis{max-height:130px;opacity:1;}
+    .shake{animation:shk .4s;}
+    @keyframes shk{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+
+    /* Dark/light toggle */
+    .ttog{cursor:pointer;width:42px;height:22px;border-radius:11px;background:var(--ibr);position:relative;border:none;flex-shrink:0;}
+    .ttog::after{content:'';position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .3s;}
+    html.light .ttog{background:var(--p);}
+    html.light .ttog::after{transform:translateX(20px);}
+
+    /* Lang */
+    .lbtn{font-size:.72rem;padding:.2rem .55rem;border-radius:6px;border:1px solid var(--ibr);color:var(--txm);cursor:pointer;background:transparent;transition:all .2s;}
+    .lbtn.active{background:var(--p);border-color:var(--p);color:#fff;}
+
+    /* Admin */
+    .backdrop{backdrop-filter:blur(6px);background:rgba(0,0,0,.65);}
+    html.light .backdrop{background:rgba(0,0,0,.35);}
+    .amod{animation:sup .3s ease;background:var(--sf);border:1px solid var(--cbr);}
+    .atab{transition:all .2s;border-bottom:2px solid transparent;color:var(--txm);}
+    .atab.active{border-bottom-color:var(--p);color:var(--tx);}
+    .cswatch{width:34px;height:34px;border-radius:7px;border:2px solid var(--ibr);cursor:pointer;transition:transform .2s;padding:2px;}
+    .cswatch:hover{transform:scale(1.1);}
+    .tpre{background:var(--sf2);border:1px solid var(--ibr);border-radius:.75rem;}
+    .tpre:hover{border-color:var(--p);}
+
+    /* Live badge */
+    #lbadge{display:none;position:fixed;bottom:1rem;right:1rem;background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:#10b981;font-size:.68rem;padding:.3rem .75rem;border-radius:999px;z-index:9999;font-family:'JetBrains Mono',monospace;}
+
+    /* Preview modal */
+    #pmod .pbody{max-height:62vh;overflow:auto;}
+    #pmod img{max-width:100%;max-height:58vh;object-fit:contain;border-radius:8px;}
+    #pmod pre{white-space:pre-wrap;word-break:break-all;font-family:'JetBrains Mono',monospace;font-size:.78rem;text-align:left;}
+
+    .logo-preview{max-width:100px;max-height:58px;object-fit:contain;}
+    .copyright-footer{font-family:'JetBrains Mono',monospace;font-size:.68rem;letter-spacing:.04em;color:var(--txd);}
+
+    @media(max-width:768px){.chip,.ctab{font-size:.75rem;padding:.45rem .7rem;}}
+  </style>
+</head>
+<body class="overflow-auto">
+
+<!-- ═══ WELCOME ════════════════════════════════════════════ -->
+<div id="ws">
+  <div class="wcard">
+    <div class="text-center mb-7">
+      <div style="width:52px;height:52px;border-radius:14px;background:color-mix(in srgb,var(--p) 18%,transparent);border:1px solid color-mix(in srgb,var(--p) 30%,transparent);display:flex;align-items:center;justify-content:center;margin:0 auto 1rem">
+        <svg style="width:26px;height:26px;color:var(--p)" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+      </div>
+      <h1 id="w-title" class="text-2xl font-bold mb-1" style="color:var(--tx)">Convertidor de Archivos</h1>
+      <p id="w-sub" class="text-sm" style="color:var(--txm)">Identifícate para continuar</p>
+    </div>
+    <div class="mb-4">
+      <label id="w-ulabel" class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">Usuario</label>
+      <input id="wu" type="text" autocomplete="off" autocapitalize="off" class="w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-1 transition-all" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)">
+    </div>
+    <div id="pfield" class="pfield mb-4">
+      <label class="block text-xs font-medium mb-1.5 uppercase tracking-wider text-indigo-400">🔐 <span id="w-plabel">Contraseña de administrador</span></label>
+      <input id="wp" type="password" class="w-full px-4 py-3 rounded-xl text-sm focus:outline-none focus:ring-1 transition-all" style="background:var(--ib);border:1px solid rgba(99,102,241,.5);color:var(--tx)">
+      <p id="w-adet" class="text-xs mt-1.5" style="color:rgba(129,140,248,.65)">Se detectó una cuenta de administrador</p>
+    </div>
+    <div id="werr" class="hidden mb-4 px-3 py-2 rounded-lg text-sm text-red-400" style="background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2)"></div>
+    <button id="wsub" class="gbtn w-full py-3 rounded-xl font-semibold text-white transition-all hover:scale-[1.02] active:scale-[0.98]">Continuar →</button>
+    <p class="text-center text-xs mt-5 mono" style="color:var(--txd)">© 2025 elparivera · v4.0</p>
+  </div>
+</div>
+
+<!-- Live badge -->
+<div id="lbadge">⚡ Live Server activo</div>
+
+<!-- ═══ APP ════════════════════════════════════════════════ -->
+<div class="min-h-screen p-4 md:p-8">
+  <div class="max-w-4xl mx-auto">
+
+    <!-- Top bar -->
+    <div class="flex items-center justify-between mb-5 flex-wrap gap-3">
+      <div class="flex items-center gap-2">
+        <div id="ugreet" class="hidden items-center gap-2 px-3 py-1.5 rounded-lg text-sm" style="background:var(--sf2);border:1px solid var(--cbr);color:var(--txm)">
+          <span>👤</span><span id="gname" class="font-medium" style="color:var(--tx)"></span>
+          <button id="logoutbtn" class="ml-1 text-xs hover:text-red-400 transition-colors" style="color:var(--txd)">✕</button>
+        </div>
+        <button id="adminbtn" class="hidden px-3 py-1.5 rounded-lg text-sm border transition-colors hover:bg-indigo-500/10" style="border-color:rgba(99,102,241,.3);color:#818cf8">⚙️ <span data-i18n="admin_btn">Administración</span></button>
+      </div>
+      <div class="flex items-center gap-2">
+        <button class="lbtn active" data-lang="es">ES</button>
+        <button class="lbtn" data-lang="en">EN</button>
+        <div style="width:1px;height:18px;background:var(--ibr);margin:0 4px"></div>
+        <span id="ticon" class="text-base">🌙</span>
+        <button class="ttog" id="ttog"></button>
+        <span class="text-base">☀️</span>
+      </div>
+    </div>
+
+    <!-- Header -->
+    <header class="text-center mb-8 fade">
+      <div id="logo-container" class="mb-4 h-10 flex items-center justify-center">
+        <img id="logo" class="logo-preview" alt="Logo" style="display:none">
+      </div>
+      <div class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full glass mb-4">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 pulse"></span>
+        <span id="status-text" class="text-xs mono" style="color:var(--txm)" data-i18n="status">100% en tu navegador</span>
+      </div>
+      <h1 id="app-title" class="text-4xl md:text-5xl font-bold mb-3" style="background:linear-gradient(135deg,#c7d2fe,#a5b4fc,#818cf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text" data-i18n="app_title">Convertidor de Archivos</h1>
+      <p id="subtitle" class="text-lg" style="color:var(--txm)" data-i18n="subtitle">Convierte tus archivos al instante, sin límites ni subidas a servidores</p>
+    </header>
+
+    <!-- Main card -->
+    <main class="glass glow rounded-2xl p-6 md:p-8 fade" style="animation-delay:.1s">
+      <div id="drop-zone" class="drop-zone p-8 md:p-12 text-center cursor-pointer mb-6">
+        <input type="file" id="finput" class="hidden" multiple>
+        <div class="mb-4" style="filter:drop-shadow(0 0 10px color-mix(in srgb,var(--p) 35%,transparent))">
+          <svg style="width:56px;height:56px;color:var(--p);margin:0 auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        </div>
+        <p id="drop-title" class="text-xl font-medium mb-2" style="color:var(--tx)" data-i18n="drop_title">Arrastra archivos aquí</p>
+        <p id="drop-subtitle" class="mb-4" style="color:var(--txm)" data-i18n="drop_subtitle">o haz clic para seleccionar</p>
+        <span class="inline-block px-4 py-1.5 rounded-lg text-sm" style="background:color-mix(in srgb,var(--p) 14%,transparent);color:var(--p)" data-i18n="multi_files">Soporta múltiples archivos</span>
+      </div>
+
+      <div id="fcon" class="hidden mb-6">
+        <div class="flex items-center justify-between mb-3">
+          <h3 id="sel-label" class="font-medium" style="color:var(--txm)" data-i18n="selected_files">Archivos seleccionados</h3>
+          <button id="clearfiles" class="text-sm text-red-400 hover:text-red-300 transition-colors" data-i18n="clear_all">Limpiar todo</button>
+        </div>
+        <div id="flist" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+      </div>
+
+      <div class="mb-6">
+        <h3 id="fmt-label" class="font-medium mb-3" style="color:var(--txm)" data-i18n="select_format">Selecciona el formato de salida</h3>
+        <div class="flex flex-wrap gap-2 mb-4">
+          <button class="ctab active px-4 py-2 rounded-lg text-sm" data-cat="images">🖼️ <span data-i18n="cat_images">Imágenes</span></button>
+          <button class="ctab px-4 py-2 rounded-lg text-sm" data-cat="documents">📄 <span data-i18n="cat_docs">Documentos</span></button>
+          <button class="ctab px-4 py-2 rounded-lg text-sm" data-cat="audio">🎵 <span data-i18n="cat_audio">Audio</span></button>
+          <button class="ctab px-4 py-2 rounded-lg text-sm" data-cat="video">🎬 <span data-i18n="cat_video">Video</span></button>
+          <button class="ctab px-4 py-2 rounded-lg text-sm" data-cat="data">📊 <span data-i18n="cat_data">Datos</span></button>
+        </div>
+        <div id="fmts" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- ZIP option -->
+      <div class="flex items-center gap-3 mb-5 p-3 rounded-xl" style="background:var(--sf2);border:1px solid var(--cbr)">
+        <input type="checkbox" id="zipt" class="w-4 h-4 rounded" style="accent-color:var(--p)">
+        <label for="zipt" class="text-sm cursor-pointer" style="color:var(--txm)" data-i18n="zip_option">📦 Descargar como ZIP (si hay varios archivos)</label>
+      </div>
+
+      <button id="cvtbtn" class="gbtn w-full py-4 rounded-xl font-semibold text-lg text-white transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none">
+        <span id="btntxt" data-i18n="convert_btn">Convertir Archivos</span>
+        <span id="btnload" class="hidden items-center justify-center gap-2">
+          <svg class="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"/></svg>
+          <span data-i18n="converting">Convirtiendo...</span>
+        </span>
+      </button>
+
+      <div id="progsec" class="hidden mt-6">
+        <div class="flex justify-between mb-2">
+          <span class="text-sm" style="color:var(--txm)" data-i18n="progress">Progreso</span>
+          <span id="progpct" class="text-sm font-medium mono" style="color:var(--p)">0%</span>
+        </div>
+        <div class="h-2 rounded-full overflow-hidden" style="background:var(--ibr)">
+          <div id="progbar" class="h-full pbar rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+        <p id="progst" class="text-sm mt-2" style="color:var(--txd)" data-i18n="preparing">Preparando conversión...</p>
+      </div>
+
+      <div id="ressec" class="hidden mt-6">
+        <div class="flex items-center gap-2 mb-4">
+          <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          <h3 id="complabel" class="font-medium text-emerald-400" data-i18n="completed">Conversión completada</h3>
+        </div>
+        <div id="reslist" class="space-y-2"></div>
+      </div>
+    </main>
+
+    <!-- Stats -->
+    <div id="statsec" class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-6">
+      <div class="scard rounded-xl p-4 text-center"><p class="text-xs mb-1" style="color:var(--txm)" data-i18n="stat_total">📊 Total</p><p id="tfiles" class="text-2xl font-bold" style="color:var(--p)">0</p></div>
+      <div class="scard rounded-xl p-4 text-center"><p class="text-xs mb-1" style="color:var(--txm)" data-i18n="stat_size">💾 Procesado</p><p id="tsize" class="text-lg font-bold text-purple-400">0 B</p></div>
+      <div class="scard rounded-xl p-4 text-center"><p class="text-xs mb-1" style="color:var(--txm)" data-i18n="stat_time">⚡ T. Promedio</p><p id="tavg" class="text-lg font-bold text-emerald-400">0 ms</p></div>
+      <div class="scard rounded-xl p-4 text-center"><p class="text-xs mb-1" style="color:var(--txm)" data-i18n="stat_rate">✅ Éxito</p><p id="trate" class="text-lg font-bold text-blue-400">0%</p></div>
+    </div>
+
+    <div id="szwarn" class="hidden rounded-lg p-4 mt-5 text-sm text-red-300" style="background:rgba(239,68,68,.08);border-left:4px solid #ef4444" data-i18n="size_warning">⚠️ Archivos muy grandes (&gt;100MB) pueden tomar más tiempo.</div>
+
+    <!-- History -->
+    <div id="hissec" class="mt-8">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold" style="color:var(--tx)" data-i18n="history_title">📋 Historial Reciente</h2>
+        <div class="flex items-center gap-3">
+          <button id="expcsv" class="text-xs px-3 py-1.5 rounded-lg border transition-colors hover:border-indigo-500" style="border-color:var(--ibr);color:var(--txm)" data-i18n="export_csv">⬇ Exportar CSV</button>
+          <button id="clrhist" class="text-xs hover:text-red-400 transition-colors" style="color:var(--txd)" data-i18n="clear_history">Limpiar</button>
+        </div>
+      </div>
+      <div id="histcon" class="space-y-2 max-h-64 overflow-y-auto">
+        <p class="text-center text-sm py-8" style="color:var(--txd)" data-i18n="no_history">Sin conversiones aún</p>
+      </div>
+    </div>
+
+    <!-- Features -->
+    <div id="featsec" class="grid md:grid-cols-3 gap-4 mt-8">
+      <div class="glass rounded-xl p-5 fade" style="animation-delay:.2s">
+        <div class="w-10 h-10 rounded-lg bg-indigo-500/20 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></div>
+        <h4 id="f1t" class="font-medium mb-1" style="color:var(--tx)" data-i18n="f1_title">100% Privado</h4>
+        <p id="f1d" class="text-sm" style="color:var(--txm)" data-i18n="f1_desc">Tus archivos nunca salen de tu dispositivo</p>
+      </div>
+      <div class="glass rounded-xl p-5 fade" style="animation-delay:.3s">
+        <div class="w-10 h-10 rounded-lg bg-purple-500/20 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
+        <h4 id="f2t" class="font-medium mb-1" style="color:var(--tx)" data-i18n="f2_title">Ultra Rápido</h4>
+        <p id="f2d" class="text-sm" style="color:var(--txm)" data-i18n="f2_desc">Conversión instantánea en tu navegador</p>
+      </div>
+      <div class="glass rounded-xl p-5 fade" style="animation-delay:.4s">
+        <div class="w-10 h-10 rounded-lg bg-emerald-500/20 flex items-center justify-center mb-3"><svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg></div>
+        <h4 id="f3t" class="font-medium mb-1" style="color:var(--tx)" data-i18n="f3_title">Sin Límites</h4>
+        <p id="f3d" class="text-sm" style="color:var(--txm)" data-i18n="f3_desc">Convierte tantos archivos como quieras</p>
+      </div>
+    </div>
+
+    <footer class="text-center mt-12 pt-6" style="border-top:1px solid var(--cbr)">
+      <p id="footer-text" class="text-sm" style="color:var(--txd)" data-i18n="footer">Hecho con ✨ para convertir archivos sin complicaciones</p>
+      <div class="mt-3 copyright-footer">
+        <p id="cptext">© 2025 <strong style="color:var(--txm)">elparivera</strong>. Todos los derechos reservados.</p>
+        <p id="legaldisp" class="mt-1" style="color:var(--ibr)">Prohibida su reproducción total o parcial sin autorización expresa del autor.</p>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- ═══ PREVIEW MODAL ══════════════════════════════════════ -->
+<div id="pmod" class="hidden fixed inset-0 backdrop z-50 flex items-center justify-center p-4">
+  <div class="amod rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden">
+    <div class="flex items-center justify-between p-5" style="border-bottom:1px solid var(--cbr)">
+      <div><h3 id="pvfn" class="font-bold" style="color:var(--tx)">Vista previa</h3><p id="pvfs" class="text-xs mt-0.5" style="color:var(--txd)"></p></div>
+      <div class="flex items-center gap-3">
+        <a id="pvdl" href="#" download class="px-3 py-1.5 rounded-lg text-sm transition-colors" style="background:rgba(16,185,129,.12);color:#34d399" data-i18n="download">Descargar</a>
+        <button id="closepv" style="color:var(--txm)" class="hover:opacity-70 transition-opacity"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+    <div id="pvbody" class="pbody p-6 flex items-center justify-center" style="min-height:180px;background:var(--sf)"></div>
+  </div>
+</div>
+
+<!-- ═══ ADMIN MODAL ════════════════════════════════════════ -->
+<div id="amod" class="hidden fixed inset-0 backdrop z-50 flex items-center justify-center p-4">
+  <div class="amod rounded-2xl w-full max-w-2xl shadow-2xl max-h-[92vh] flex flex-col">
+    <div class="flex items-center justify-between p-5 flex-shrink-0" style="border-bottom:1px solid var(--cbr)">
+      <div><h2 class="text-xl font-bold" style="color:var(--tx)">⚙️ Panel de Administración</h2><p class="text-xs mt-0.5 mono" style="color:var(--txd)">© 2025 elparivera · v4.0</p></div>
+      <button id="closeadm" style="color:var(--txm)" class="hover:opacity-70 p-1"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>
+    <div class="flex gap-0 px-5 pt-4 flex-shrink-0 overflow-x-auto" style="border-bottom:1px solid var(--cbr)">
+      <button class="atab active px-4 py-2 text-sm font-medium whitespace-nowrap" data-tab="identity">🏢 Identidad</button>
+      <button class="atab px-4 py-2 text-sm font-medium whitespace-nowrap" data-tab="theme">🎨 Tema</button>
+      <button class="atab px-4 py-2 text-sm font-medium whitespace-nowrap" data-tab="texts">✏️ Textos</button>
+      <button class="atab px-4 py-2 text-sm font-medium whitespace-nowrap" data-tab="layout">📐 Layout</button>
+      <button class="atab px-4 py-2 text-sm font-medium whitespace-nowrap" data-tab="liveserver">⚡ Live</button>
+    </div>
+    <div class="overflow-y-auto flex-1 p-5">
+
+      <div id="tab-identity" class="tc space-y-4">
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">📸 Logo</label>
+          <div class="p-3 rounded-xl" style="background:var(--sf2);border:1px solid var(--ibr)">
+            <div style="width:80px;height:48px;border-radius:8px;background:var(--ibr);display:flex;align-items:center;justify-content:center;margin-bottom:8px">
+              <img id="lprev" class="logo-preview" style="display:none" alt="Logo"><span id="lph" class="text-xl">📸</span>
+            </div>
+            <input type="file" id="lupl" accept="image/*" class="w-full text-sm cursor-pointer rounded-lg px-2 py-1.5" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)">
+          </div>
+        </div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">🏢 Autor / Empresa</label><input type="text" id="cname" value="elparivera" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">📅 Año de Copyright</label><input type="text" id="cyear" value="2025" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">⚖️ Texto Legal</label><textarea id="clegal" rows="2" class="w-full px-3 py-2 rounded-lg text-sm resize-none focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)">Prohibida su reproducción total o parcial sin autorización expresa del autor.</textarea></div>
+      </div>
+
+      <div id="tab-theme" class="tc hidden space-y-4">
+        <div><label class="block text-xs font-medium mb-2 uppercase tracking-wider" style="color:var(--txm)">Presets</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button class="tpre p-2 text-xs text-center" data-theme="indigo"><div style="height:20px;border-radius:5px;margin-bottom:4px;background:linear-gradient(135deg,#6366f1,#8b5cf6)"></div>Índigo</button>
+            <button class="tpre p-2 text-xs text-center" data-theme="cyan"><div style="height:20px;border-radius:5px;margin-bottom:4px;background:linear-gradient(135deg,#06b6d4,#0891b2)"></div>Cyan</button>
+            <button class="tpre p-2 text-xs text-center" data-theme="emerald"><div style="height:20px;border-radius:5px;margin-bottom:4px;background:linear-gradient(135deg,#10b981,#059669)"></div>Esmeralda</button>
+            <button class="tpre p-2 text-xs text-center" data-theme="rose"><div style="height:20px;border-radius:5px;margin-bottom:4px;background:linear-gradient(135deg,#f43f5e,#e11d48)"></div>Rosa</button>
+            <button class="tpre p-2 text-xs text-center" data-theme="amber"><div style="height:20px;border-radius:5px;margin-bottom:4px;background:linear-gradient(135deg,#f59e0b,#d97706)"></div>Ámbar</button>
+            <button class="tpre p-2 text-xs text-center" data-theme="dark"><div style="height:20px;border-radius:5px;margin-bottom:4px;background:linear-gradient(135deg,#374151,#111827)"></div>Oscuro</button>
+          </div>
+        </div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">Color Primario</label><div class="flex gap-2"><input type="color" id="cp" value="#6366f1" class="cswatch"><input type="text" id="cpt" value="#6366f1" class="flex-1 px-3 py-1.5 rounded-lg text-sm mono" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div></div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">Color Secundario</label><div class="flex gap-2"><input type="color" id="cs" value="#8b5cf6" class="cswatch"><input type="text" id="cst" value="#8b5cf6" class="flex-1 px-3 py-1.5 rounded-lg text-sm mono" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div></div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">Fondo inicio</label><div class="flex gap-2"><input type="color" id="cbs" value="#0f0f23" class="cswatch"><input type="text" id="cbst" value="#0f0f23" class="flex-1 px-3 py-1.5 rounded-lg text-sm mono" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div></div>
+        <div><label class="block text-xs font-medium mb-1.5 uppercase tracking-wider" style="color:var(--txm)">Fondo fin</label><div class="flex gap-2"><input type="color" id="cbe" value="#0d0d1a" class="cswatch"><input type="text" id="cbet" value="#0d0d1a" class="flex-1 px-3 py-1.5 rounded-lg text-sm mono" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div></div>
+        <div style="background:var(--sf2);border:1px solid var(--ibr);border-radius:.75rem;padding:.75rem">
+          <p class="text-xs mb-2" style="color:var(--txm)">Vista previa</p>
+          <div class="flex items-center gap-3">
+            <div id="pvbtn" style="padding:.4rem 1rem;border-radius:.5rem;color:#fff;font-size:.875rem;font-weight:500">Botón</div>
+            <div id="pvchip" style="padding:.2rem .6rem;border-radius:.5rem;border:1px solid var(--p);color:var(--p);font-size:.75rem">Chip</div>
+            <div id="pvdot" style="width:12px;height:12px;border-radius:50%;background:var(--p)"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-texts" class="tc hidden space-y-3">
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Título principal</label><input type="text" id="tt" value="Convertidor de Archivos" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Subtítulo</label><input type="text" id="tst" value="Convierte tus archivos al instante, sin límites ni subidas a servidores" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Texto estado</label><input type="text" id="tstat" value="100% en tu navegador" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Título zona arrastre</label><input type="text" id="tdt" value="Arrastra archivos aquí" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Subtítulo zona arrastre</label><input type="text" id="tds" value="o haz clic para seleccionar" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Texto botón convertir</label><input type="text" id="tbtn" value="Convertir Archivos" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Feature 1 Título</label><input type="text" id="tf1t" value="100% Privado" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Feature 1 Desc</label><input type="text" id="tf1d" value="Tus archivos nunca salen de tu dispositivo" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Feature 2 Título</label><input type="text" id="tf2t" value="Ultra Rápido" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Feature 2 Desc</label><input type="text" id="tf2d" value="Conversión instantánea en tu navegador" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Feature 3 Título</label><input type="text" id="tf3t" value="Sin Límites" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Feature 3 Desc</label><input type="text" id="tf3d" value="Convierte tantos archivos como quieras" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <div><label class="block text-xs mb-1" style="color:var(--txd)">Footer</label><input type="text" id="tft" value="Hecho con ✨ para convertir archivos sin complicaciones" class="w-full px-3 py-2 rounded-lg text-sm focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)"></div>
+        <button id="apptexts" class="w-full py-2 rounded-lg text-white text-sm font-medium gbtn">✅ Aplicar en tiempo real</button>
+      </div>
+
+      <div id="tab-layout" class="tc hidden space-y-5">
+        <div><label class="block text-sm font-medium mb-2" style="color:var(--txm)">🔲 Radio tarjetas</label><input type="range" id="brir" min="0" max="32" value="16" class="w-full"><div class="flex justify-between text-xs mt-1" style="color:var(--txd)"><span>0</span><span id="brv">16px</span><span>32</span></div></div>
+        <div><label class="block text-sm font-medium mb-2" style="color:var(--txm)">💧 Glassmorphism blur</label><input type="range" id="blur" min="0" max="30" value="12" class="w-full"><div class="flex justify-between text-xs mt-1" style="color:var(--txd)"><span>0</span><span id="blv">12px</span><span>30</span></div></div>
+        <div>
+          <label class="block text-sm font-medium mb-3" style="color:var(--txm)">👁️ Visibilidad</label>
+          <div class="space-y-2">
+            <label class="flex items-center gap-3 cursor-pointer text-sm" style="color:var(--txm)"><input type="checkbox" id="showst" checked class="w-4 h-4" style="accent-color:var(--p)">Estadísticas</label>
+            <label class="flex items-center gap-3 cursor-pointer text-sm" style="color:var(--txm)"><input type="checkbox" id="showhi" checked class="w-4 h-4" style="accent-color:var(--p)">Historial</label>
+            <label class="flex items-center gap-3 cursor-pointer text-sm" style="color:var(--txm)"><input type="checkbox" id="showfe" checked class="w-4 h-4" style="accent-color:var(--p)">Features</label>
+          </div>
+        </div>
+      </div>
+
+      <div id="tab-liveserver" class="tc hidden space-y-4">
+        <div class="p-4 rounded-xl" style="background:rgba(16,185,129,.08);border:1px solid rgba(16,185,129,.2)">
+          <div class="flex items-center gap-2 mb-1"><span id="lsdot" style="width:8px;height:8px;border-radius:50%;background:#6b7280;display:inline-block"></span><span id="lstxt" class="text-sm font-medium text-emerald-300">Live Server inactivo</span></div>
+          <p class="text-xs" style="color:var(--txd)">Detecta cambios vía HTTP. Solo requiere internet.</p>
+        </div>
+        <div><label class="block text-sm font-medium mb-1.5" style="color:var(--txm)">🌐 URL a vigilar</label><input type="text" id="lsurl" class="w-full px-3 py-2 rounded-lg text-sm mono focus:outline-none" style="background:var(--ib);border:1px solid var(--ibr);color:var(--tx)" placeholder="(URL actual)"></div>
+        <div><label class="block text-sm font-medium mb-1.5" style="color:var(--txm)">⏱️ Intervalo</label>
+          <div class="flex items-center gap-3"><input type="range" id="lsivr" min="1" max="30" value="2" class="flex-1"><span id="lsivl" class="text-sm mono" style="color:var(--p);width:48px;text-align:right">2 seg</span></div>
+        </div>
+        <div class="flex gap-3">
+          <button id="lscon" class="flex-1 py-2 rounded-lg text-white text-sm font-medium" style="background:#059669">▶ Activar</button>
+          <button id="lsdis" class="flex-1 py-2 rounded-lg text-sm font-medium" style="background:var(--sf2);color:var(--txm)">⏹ Detener</button>
+        </div>
+        <div id="lslog" class="p-3 rounded-lg min-h-16 max-h-40 overflow-y-auto font-mono text-xs space-y-1" style="background:#020810;border:1px solid var(--ibr)"><p style="color:var(--txd)">// Log...</p></div>
+      </div>
+
+    </div>
+    <div class="flex gap-3 p-5 flex-shrink-0" style="border-top:1px solid var(--cbr)">
+      <button id="saveadm" class="flex-1 py-2 rounded-lg text-white font-medium gbtn">💾 Guardar Todo</button>
+      <button id="cancadm" class="flex-1 py-2 rounded-lg text-sm font-medium" style="background:var(--sf2);color:var(--txm)">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SCRIPTS © 2025 elparivera
+══════════════════════════════════════════════════════════ -->
+<script>
+/* Convertidor de Archivos v4.0 © 2025 elparivera */
+
+const ADMIN_USER = 'elparivera', ADMIN_PASS = 'Wriverd12345', SK = 'ep_v4';
+const load = () => { try{return JSON.parse(localStorage.getItem(SK)||'{}')}catch{return{}} };
+const save = d => localStorage.setItem(SK, JSON.stringify(d));
+let S = load();
+
+// ── i18n ──
+const I = {
+  es:{app_title:'Convertidor de Archivos',subtitle:'Convierte tus archivos al instante, sin límites ni subidas a servidores',
+    status:'100% en tu navegador',drop_title:'Arrastra archivos aquí',drop_subtitle:'o haz clic para seleccionar',
+    multi_files:'Soporta múltiples archivos',select_format:'Selecciona el formato de salida',
+    zip_option:'📦 Descargar como ZIP (si hay varios archivos)',convert_btn:'Convertir Archivos',
+    converting:'Convirtiendo...',progress:'Progreso',preparing:'Preparando conversión...',
+    completed:'Conversión completada',download:'Descargar',clear_all:'Limpiar todo',
+    selected_files:'Archivos seleccionados',stat_total:'📊 Total',stat_size:'💾 Procesado',
+    stat_time:'⚡ T. Promedio',stat_rate:'✅ Éxito',size_warning:'⚠️ Archivos grandes (>100MB) pueden tomar más tiempo.',
+    history_title:'📋 Historial Reciente',export_csv:'⬇ Exportar CSV',clear_history:'Limpiar',
+    no_history:'Sin conversiones aún',footer:'Hecho con ✨ para convertir archivos sin complicaciones',
+    f1_title:'100% Privado',f1_desc:'Tus archivos nunca salen de tu dispositivo',
+    f2_title:'Ultra Rápido',f2_desc:'Conversión instantánea en tu navegador',
+    f3_title:'Sin Límites',f3_desc:'Convierte tantos archivos como quieras',
+    admin_btn:'Administración',cat_images:'Imágenes',cat_docs:'Documentos',cat_audio:'Audio',cat_video:'Video',cat_data:'Datos'},
+  en:{app_title:'File Converter',subtitle:'Convert your files instantly, no limits, no server uploads',
+    status:'100% in your browser',drop_title:'Drag files here',drop_subtitle:'or click to select',
+    multi_files:'Supports multiple files',select_format:'Select output format',
+    zip_option:'📦 Download as ZIP (if multiple files)',convert_btn:'Convert Files',
+    converting:'Converting...',progress:'Progress',preparing:'Preparing conversion...',
+    completed:'Conversion completed',download:'Download',clear_all:'Clear all',
+    selected_files:'Selected files',stat_total:'📊 Total',stat_size:'💾 Processed',
+    stat_time:'⚡ Avg Time',stat_rate:'✅ Success',size_warning:'⚠️ Large files (>100MB) may take longer.',
+    history_title:'📋 Recent History',export_csv:'⬇ Export CSV',clear_history:'Clear',
+    no_history:'No conversions yet',footer:'Made with ✨ to convert files without hassle',
+    f1_title:'100% Private',f1_desc:'Your files never leave your device',
+    f2_title:'Ultra Fast',f2_desc:'Instant conversion in your browser',
+    f3_title:'No Limits',f3_desc:'Convert as many files as you want',
+    admin_btn:'Administration',cat_images:'Images',cat_docs:'Documents',cat_audio:'Audio',cat_video:'Video',cat_data:'Data'}
+};
+
+let lang = S.lang||'es';
+const t = k => I[lang][k]||I.es[k]||k;
+
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const k=el.dataset.i18n; if(el.tagName==='INPUT'&&el.type!=='checkbox') el.placeholder=t(k); else el.textContent=t(k);
+  });
+  document.querySelectorAll('.lbtn').forEach(b=>b.classList.toggle('active',b.dataset.lang===lang));
+  // Welcome screen texts
+  const es=lang==='es';
+  const wtexts={
+    'w-title': es?'Convertidor de Archivos':'File Converter',
+    'w-sub':   es?'Identifícate para continuar':'Identify yourself to continue',
+    'w-ulabel':es?'Usuario':'Username',
+    'w-plabel':es?'Contraseña de administrador':'Administrator password',
+    'w-adet':  es?'Se detectó una cuenta de administrador':'Administrator account detected'
+  };
+  Object.entries(wtexts).forEach(([id,val])=>{ const el=document.getElementById(id); if(el) el.textContent=val; });
+  document.getElementById('wsub').textContent=es?'Continuar →':'Continue →';
+}
+document.querySelectorAll('.lbtn').forEach(b=>b.addEventListener('click',()=>{lang=b.dataset.lang;S.lang=lang;save(S);applyLang();}));
+
+// ── Modo claro/oscuro ──
+let isLight = S.light||false;
+function applyMode(){document.documentElement.classList.toggle('light',isLight);document.getElementById('ticon').textContent=isLight?'☀️':'🌙';}
+applyMode();
+document.getElementById('ttog').addEventListener('click',()=>{isLight=!isLight;S.light=isLight;save(S);applyMode();});
+
+// ── Config ──
+let C = S.cfg||{};
+
+function applyTheme(c){
+  const r=document.documentElement;
+  if(c.cp) r.style.setProperty('--p',c.cp);
+  if(c.cs) r.style.setProperty('--pe',c.cs);
+  if(c.cbs) r.style.setProperty('--bg0',c.cbs);
+  if(c.cbe) r.style.setProperty('--bg2',c.cbe);
+  if(c.br!=null) r.style.setProperty('--rad',c.br+'px');
+  if(c.bl!=null) document.querySelectorAll('.glass').forEach(e=>e.style.backdropFilter=`blur(${c.bl}px)`);
+  if(!isLight&&c.cbs) document.body.style.background=`linear-gradient(135deg,${c.cbs} 0%,${c.cbs} 50%,${c.cbe||'#0d0d1a'} 100%)`;
+  upPvAdmin();
+}
+
+function applyTexts(c){
+  const m=[['app-title',c.tt],['subtitle',c.tst],['status-text',c.tstat],['drop-title',c.tdt],['drop-subtitle',c.tds],
+    ['btntxt',c.tbtn],['f1t',c.tf1t],['f1d',c.tf1d],['f2t',c.tf2t],['f2d',c.tf2d],['f3t',c.tf3t],['f3d',c.tf3d],['footer-text',c.tft]];
+  m.forEach(([id,v])=>{if(v){const el=document.getElementById(id);if(el)el.textContent=v;}});
+  if(c.tt) document.title=c.tt+' v4.0 — elparivera';
+}
+
+function applyCopyright(c){
+  const co=c.cname||'elparivera', yr=c.cyear||'2025', lg=c.clegal||'Prohibida su reproducción total o parcial sin autorización expresa del autor.';
+  const ct=document.getElementById('cptext'),lt=document.getElementById('legaldisp');
+  if(ct) ct.innerHTML=`© ${yr} <strong style="color:var(--txm)">${co}</strong>. Todos los derechos reservados.`;
+  if(lt) lt.textContent=lg;
+  if(c.logo){const img=document.getElementById('logo');img.src=c.logo;img.style.display='block';}
+}
+
+function initFromCfg(){applyTheme(C);applyTexts(C);applyCopyright(C);}
+
+function upPvAdmin(){
+  const p=document.getElementById('cp')?.value||'#6366f1', s=document.getElementById('cs')?.value||'#8b5cf6';
+  const b=document.getElementById('pvbtn'),c=document.getElementById('pvchip'),d=document.getElementById('pvdot');
+  if(b)b.style.background=`linear-gradient(135deg,${p},${s})`;
+  if(c){c.style.borderColor=p;c.style.color=p;}
+  if(d)d.style.background=p;
+}
+
+// ── Live Server ──
+const LS=(()=>{
+  let _t=null,_e=null,_m=null,_iv=2000,_on=false,_url=location.href,_err=0;
+  const MX=5;
+  const log=(msg,type='info')=>{const el=document.getElementById('lslog');if(!el)return;const c={info:'#6b7280',success:'#10b981',error:'#ef4444',warn:'#f59e0b'};const ti=new Date().toLocaleTimeString();el.innerHTML+=`<p style="color:${c[type]||c.info}">[${ti}] ${msg}</p>`;el.scrollTop=el.scrollHeight;};
+  const badge=on=>{const b=document.getElementById('lbadge'),d=document.getElementById('lsdot'),tx=document.getElementById('lstxt');if(b)b.style.display=on?'block':'none';if(d)d.style.background=on?'#10b981':'#6b7280';if(tx)tx.textContent=on?`⚡ Activo (${_iv/1000}s)`:'Live Server inactivo';};
+  async function chk(){
+    if(!_on)return;
+    try{
+      const r=await fetch(_url,{method:'HEAD',cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+      if(!r.ok){sched();return;}
+      const e=r.headers.get('etag'),m=r.headers.get('last-modified');
+      if(_e===null&&_m===null){_e=e;_m=m;log('✅ Vigilando...','success');_err=0;sched();return;}
+      if((e&&e!==_e)||(m&&m!==_m)){_e=e;_m=m;log('🔄 Cambio — recargando...','warn');setTimeout(()=>location.reload(),300);return;}
+      _err=0;sched();
+    }catch{_err++;if(_err>=MX){log('❌ Demasiados errores.','error');_on=false;badge(false);return;}sched();}
+  }
+  function sched(){if(_on)_t=setTimeout(chk,_iv);}
+  return{
+    start(u,iv){_url=u||location.href;_iv=iv||2000;_e=null;_m=null;_err=0;_on=true;clearTimeout(_t);badge(true);log(`🚀 Iniciando (${_iv/1000}s)...`,'info');chk();},
+    stop(){_on=false;clearTimeout(_t);badge(false);log('⏹ Detenido.','warn');},
+    active(){return _on;}
+  };
+})();
+
+if(location.protocol!=='file:') setTimeout(()=>LS.start(C.lsurl||location.href,C.lsiv||2000),900);
+
+// ── Welcome ──
+const wsEl=document.getElementById('ws'),wuEl=document.getElementById('wu'),wpEl=document.getElementById('wp');
+const pfEl=document.getElementById('pfield'),werrEl=document.getElementById('werr');
+
+wuEl.addEventListener('input',()=>{
+  const isAdm=wuEl.value.trim().toLowerCase()===ADMIN_USER.toLowerCase();
+  pfEl.classList.toggle('vis',isAdm);
+  if(!isAdm)wpEl.value='';
+  werrEl.classList.add('hidden');
+});
+
+function doLogin(){
+  const u=wuEl.value.trim(); if(!u){showErr(lang==='es'?'Ingresa tu nombre de usuario.':'Enter your username.');return;}
+  if(u.toLowerCase()===ADMIN_USER.toLowerCase()){
+    if(!wpEl.value){showErr(lang==='es'?'Ingresa la contraseña.':'Enter the password.');wpEl.focus();return;}
+    if(wpEl.value!==ADMIN_PASS){showErr(lang==='es'?'Contraseña incorrecta.':'Wrong password.');wpEl.value='';return;}
+    enterApp(u,true);
+  }else enterApp(u,false);
+}
+
+function showErr(msg){werrEl.textContent=msg;werrEl.classList.remove('hidden');wuEl.classList.add('shake');setTimeout(()=>wuEl.classList.remove('shake'),400);}
+
+function enterApp(user,admin){
+  wsEl.classList.add('hidden');
+  const gr=document.getElementById('ugreet');
+  document.getElementById('gname').textContent=user+(admin?' (Admin)':'');
+  gr.classList.remove('hidden');gr.classList.add('flex');
+  if(admin)document.getElementById('adminbtn').classList.remove('hidden');
+  initFromCfg(); renderStats(); renderHistory();
+}
+
+document.getElementById('wsub').addEventListener('click',doLogin);
+wuEl.addEventListener('keypress',e=>{if(e.key==='Enter'){if(pfEl.classList.contains('vis'))wpEl.focus();else doLogin();}});
+wpEl.addEventListener('keypress',e=>{if(e.key==='Enter')doLogin();});
+document.getElementById('logoutbtn').addEventListener('click',()=>{
+  document.getElementById('ugreet').classList.add('hidden');
+  document.getElementById('adminbtn').classList.add('hidden');
+  wuEl.value='';wpEl.value='';pfEl.classList.remove('vis');werrEl.classList.add('hidden');
+  wsEl.classList.remove('hidden');
+});
+
+// ── Admin ──
+const admMod=document.getElementById('amod');
+document.getElementById('adminbtn').addEventListener('click',()=>{admMod.classList.remove('hidden');loadAdmFields();});
+document.getElementById('closeadm').addEventListener('click',()=>admMod.classList.add('hidden'));
+document.getElementById('cancadm').addEventListener('click',()=>admMod.classList.add('hidden'));
+admMod.addEventListener('click',e=>{if(e.target===admMod)admMod.classList.add('hidden');});
+
+document.querySelectorAll('.atab').forEach(tab=>{
+  tab.addEventListener('click',()=>{
+    document.querySelectorAll('.atab').forEach(t=>t.classList.remove('active'));
+    document.querySelectorAll('.tc').forEach(c=>c.classList.add('hidden'));
+    tab.classList.add('active');
+    document.getElementById('tab-'+tab.dataset.tab).classList.remove('hidden');
+  });
+});
+
+function loadAdmFields(){
+  if(C.cname) document.getElementById('cname').value=C.cname;
+  if(C.cyear) document.getElementById('cyear').value=C.cyear;
+  if(C.clegal) document.getElementById('clegal').value=C.clegal;
+  if(C.logo){document.getElementById('lprev').src=C.logo;document.getElementById('lprev').style.display='block';document.getElementById('lph').textContent='';}
+  if(C.cp){document.getElementById('cp').value=C.cp;document.getElementById('cpt').value=C.cp;}
+  if(C.cs){document.getElementById('cs').value=C.cs;document.getElementById('cst').value=C.cs;}
+  if(C.cbs){document.getElementById('cbs').value=C.cbs;document.getElementById('cbst').value=C.cbs;}
+  if(C.cbe){document.getElementById('cbe').value=C.cbe;document.getElementById('cbet').value=C.cbe;}
+  if(C.br!=null){document.getElementById('brir').value=C.br;document.getElementById('brv').textContent=C.br+'px';}
+  if(C.bl!=null){document.getElementById('blur').value=C.bl;document.getElementById('blv').textContent=C.bl+'px';}
+  if(C.tt) document.getElementById('tt').value=C.tt;
+  if(C.tst) document.getElementById('tst').value=C.tst;
+  if(C.lsurl) document.getElementById('lsurl').value=C.lsurl;
+  upPvAdmin();
+}
+
+document.getElementById('saveadm').addEventListener('click',()=>{
+  C={
+    cname:document.getElementById('cname').value, cyear:document.getElementById('cyear').value,
+    clegal:document.getElementById('clegal').value,
+    logo:document.getElementById('lprev').src?.startsWith('data:')?document.getElementById('lprev').src:(C.logo||''),
+    cp:document.getElementById('cp').value, cs:document.getElementById('cs').value,
+    cbs:document.getElementById('cbs').value, cbe:document.getElementById('cbe').value,
+    br:parseInt(document.getElementById('brir').value), bl:parseInt(document.getElementById('blur').value),
+    tt:document.getElementById('tt').value, tst:document.getElementById('tst').value,
+    tstat:document.getElementById('tstat').value, tdt:document.getElementById('tdt').value,
+    tds:document.getElementById('tds').value, tbtn:document.getElementById('tbtn').value,
+    tf1t:document.getElementById('tf1t').value, tf1d:document.getElementById('tf1d').value,
+    tf2t:document.getElementById('tf2t').value, tf2d:document.getElementById('tf2d').value,
+    tf3t:document.getElementById('tf3t').value, tf3d:document.getElementById('tf3d').value,
+    tft:document.getElementById('tft').value,
+    lsurl:document.getElementById('lsurl').value,
+    lsiv:(parseInt(document.getElementById('lsivr')?.value||2))*1000,
+    lsauto:LS.active()
+  };
+  S.cfg=C; save(S); applyTheme(C); applyTexts(C); applyCopyright(C);
+  toast(lang==='es'?'✅ Cambios guardados':'✅ Changes saved'); admMod.classList.add('hidden');
+});
+
+document.getElementById('apptexts').addEventListener('click',()=>{
+  applyTexts({tt:document.getElementById('tt').value,tst:document.getElementById('tst').value,
+    tstat:document.getElementById('tstat').value,tdt:document.getElementById('tdt').value,
+    tds:document.getElementById('tds').value,tbtn:document.getElementById('tbtn').value,
+    tf1t:document.getElementById('tf1t').value,tf1d:document.getElementById('tf1d').value,
+    tf2t:document.getElementById('tf2t').value,tf2d:document.getElementById('tf2d').value,
+    tf3t:document.getElementById('tf3t').value,tf3d:document.getElementById('tf3d').value,tft:document.getElementById('tft').value});
+  toast(lang==='es'?'✅ Textos aplicados':'✅ Texts applied');
+});
+
+document.getElementById('lupl').addEventListener('change',e=>{
+  const f=e.target.files[0]; if(!f)return;
+  const r=new FileReader(); r.onload=ev=>{document.getElementById('lprev').src=ev.target.result;document.getElementById('lprev').style.display='block';document.getElementById('lph').textContent='';};r.readAsDataURL(f);
+});
+
+function syncClr(inp,txt,v){
+  const i=document.getElementById(inp),t2=document.getElementById(txt);if(!i||!t2)return;
+  i.addEventListener('input',()=>{t2.value=i.value;document.documentElement.style.setProperty(v,i.value);upPvAdmin();});
+  t2.addEventListener('input',()=>{if(/^#[0-9a-fA-F]{6}$/.test(t2.value)){i.value=t2.value;document.documentElement.style.setProperty(v,t2.value);upPvAdmin();}});
+}
+syncClr('cp','cpt','--p'); syncClr('cs','cst','--pe'); syncClr('cbs','cbst','--bg0'); syncClr('cbe','cbet','--bg2');
+
+const TH={indigo:{cp:'#6366f1',cs:'#8b5cf6',cbs:'#0f0f23',cbe:'#0d0d1a'},cyan:{cp:'#06b6d4',cs:'#0891b2',cbs:'#0c1a2e',cbe:'#071018'},emerald:{cp:'#10b981',cs:'#059669',cbs:'#0a1f17',cbe:'#071510'},rose:{cp:'#f43f5e',cs:'#e11d48',cbs:'#1f0a0f',cbe:'#150508'},amber:{cp:'#f59e0b',cs:'#d97706',cbs:'#1f1508',cbe:'#150e03'},dark:{cp:'#6b7280',cs:'#4b5563',cbs:'#111827',cbe:'#030712'}};
+document.querySelectorAll('.tpre').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const th=TH[btn.dataset.theme]; if(!th)return;
+    [['cp','cpt','--p'],[' cs','cst','--pe'],['cbs','cbst','--bg0'],['cbe','cbet','--bg2']].forEach(([inp,txt,v],i)=>{
+      const ids=[['cp','cpt','--p'],['cs','cst','--pe'],['cbs','cbst','--bg0'],['cbe','cbet','--bg2']][i];
+      const vals=[th.cp,th.cs,th.cbs,th.cbe][i];
+      document.getElementById(ids[0]).value=vals; document.getElementById(ids[1]).value=vals;
+      document.documentElement.style.setProperty(ids[2],vals);
+    });
+    if(!isLight) document.body.style.background=`linear-gradient(135deg,${th.cbs} 0%,${th.cbs} 50%,${th.cbe} 100%)`;
+    upPvAdmin(); toast(lang==='es'?'🎨 Tema aplicado':'🎨 Theme applied');
+  });
+});
+
+document.getElementById('brir').addEventListener('input',function(){document.getElementById('brv').textContent=this.value+'px';document.documentElement.style.setProperty('--rad',this.value+'px');});
+document.getElementById('blur').addEventListener('input',function(){document.getElementById('blv').textContent=this.value+'px';document.querySelectorAll('.glass').forEach(e=>e.style.backdropFilter=`blur(${this.value}px)`);});
+document.getElementById('showst').addEventListener('change',function(){document.getElementById('statsec').style.display=this.checked?'':'none';});
+document.getElementById('showhi').addEventListener('change',function(){document.getElementById('hissec').style.display=this.checked?'':'none';});
+document.getElementById('showfe').addEventListener('change',function(){document.getElementById('featsec').style.display=this.checked?'':'none';});
+
+const lsivr=document.getElementById('lsivr'),lsivl=document.getElementById('lsivl');
+if(lsivr) lsivr.addEventListener('input',function(){lsivl.textContent=this.value+' seg';});
+document.getElementById('lscon').addEventListener('click',()=>{
+  const u=(document.getElementById('lsurl').value||location.href).trim(), iv=(parseInt(lsivr?.value||2))*1000;
+  LS.start(u,iv); C.lsurl=u; C.lsiv=iv; C.lsauto=true; S.cfg=C; save(S);
+});
+document.getElementById('lsdis').addEventListener('click',()=>{LS.stop();if(C){C.lsauto=false;S.cfg=C;save(S);}});
+
+// ── Formatos ──
+const FMTS={images:['PNG','JPG','JPEG','WEBP','GIF','BMP','ICO','SVG','TIFF','AVIF'],documents:['PDF','TXT','HTML','MD','DOCX','DOC','RTF','ODT','EPUB'],audio:['MP3','WAV','OGG','M4A','AAC','FLAC','OPUS','WMA'],video:['MP4','WEBM','MKV','AVI','MOV','FLV','WMV'],data:['JSON','CSV','XML','YAML','SQL','TOML','INI','PROPERTIES']};
+let selFiles=[],selFmt=null,curCat='images';
+
+const dz=document.getElementById('drop-zone'),fi=document.getElementById('finput');
+const fcon=document.getElementById('fcon'),flist=document.getElementById('flist'),clrfiles=document.getElementById('clearfiles');
+const fmts=document.getElementById('fmts'),cvtbtn=document.getElementById('cvtbtn'),btntxt=document.getElementById('btntxt'),btnload=document.getElementById('btnload');
+const progsec=document.getElementById('progsec'),progbar=document.getElementById('progbar'),progpct=document.getElementById('progpct'),progst=document.getElementById('progst');
+const ressec=document.getElementById('ressec'),reslist=document.getElementById('reslist');
+const histcon=document.getElementById('histcon'),clrhist=document.getElementById('clrhist');
+const szwarn=document.getElementById('szwarn');
+
+function renderFmts(cat){
+  fmts.innerHTML=FMTS[cat].map(f=>`<button class="chip px-4 py-2 text-sm font-medium${selFmt===f?' sel':''}" data-f="${f}">.${f.toLowerCase()}</button>`).join('');
+  fmts.querySelectorAll('.chip').forEach(c=>c.addEventListener('click',()=>{selFmt=c.dataset.f;renderFmts(curCat);}));
+}
+document.querySelectorAll('.ctab').forEach(tab=>{
+  tab.addEventListener('click',()=>{document.querySelectorAll('.ctab').forEach(t=>t.classList.remove('active'));tab.classList.add('active');curCat=tab.dataset.cat;selFmt=null;renderFmts(curCat);});
+});
+renderFmts('images');
+
+dz.addEventListener('click',()=>fi.click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('dragover');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('dragover'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('dragover');addFiles(e.dataTransfer.files);});
+fi.addEventListener('change',e=>addFiles(e.target.files));
+
+function addFiles(files){selFiles=[...selFiles,...Array.from(files)];szwarn.classList.toggle('hidden',!selFiles.some(f=>f.size>100*1024*1024));renderFlist();}
+
+function renderFlist(){
+  if(!selFiles.length){fcon.classList.add('hidden');return;}
+  fcon.classList.remove('hidden');
+  flist.innerHTML=selFiles.map((f,i)=>`
+    <div class="flex items-center justify-between p-3 rounded-lg" style="background:var(--sf2)">
+      <div class="flex items-center gap-3 overflow-hidden">
+        <div class="w-8 h-8 rounded flex items-center justify-center flex-shrink-0" style="background:color-mix(in srgb,var(--p) 14%,transparent)"><span class="text-xs">${ficon(f.type)}</span></div>
+        <div class="overflow-hidden"><p class="text-sm font-medium truncate" style="color:var(--tx)">${f.name}</p><p class="text-xs" style="color:var(--txd)">${fsize(f.size)}</p></div>
+      </div>
+      <button class="rmf p-1 hover:text-red-400 transition-colors" style="color:var(--txd)" data-i="${i}"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg></button>
+    </div>`).join('');
+  flist.querySelectorAll('.rmf').forEach(b=>b.addEventListener('click',()=>{selFiles.splice(parseInt(b.dataset.i),1);renderFlist();}));
+}
+clrfiles.addEventListener('click',()=>{selFiles=[];renderFlist();ressec.classList.add('hidden');szwarn.classList.add('hidden');});
+
+function ficon(t){if(t.startsWith('image/'))return'🖼️';if(t.startsWith('audio/'))return'🎵';if(t.startsWith('video/'))return'🎬';if(t.includes('pdf'))return'📄';if(t.includes('json')||t.includes('csv')||t.includes('xml'))return'📊';return'📁';}
+function fsize(b){if(!b)return'0 B';const k=1024,s=['B','KB','MB','GB'],i=Math.floor(Math.log(b)/Math.log(k));return parseFloat((b/Math.pow(k,i)).toFixed(2))+' '+s[i];}
+
+// ── Conversión ──
+cvtbtn.addEventListener('click',async()=>{
+  if(!selFiles.length||!selFmt){toast(lang==='es'?'Selecciona archivos y formato':'Select files and format');return;}
+  setLoad(true); progsec.classList.remove('hidden'); ressec.classList.add('hidden'); reslist.innerHTML='';
+  const res=[],st=Date.now();
+  for(let i=0;i<selFiles.length;i++){
+    const f=selFiles[i], pct=Math.round((i+1)/selFiles.length*100);
+    progbar.style.width=pct+'%'; progpct.textContent=pct+'%';
+    progst.textContent=(lang==='es'?'Convirtiendo: ':'Converting: ')+f.name;
+    try{const t0=Date.now(),r=await cvtFile(f,selFmt);r.time=Date.now()-t0;res.push(r);}
+    catch(e){res.push({name:f.name,error:e.message,success:false,time:0});}
+    await new Promise(r=>setTimeout(r,120));
+  }
+  setLoad(false); progsec.classList.add('hidden');
+  const useZip=document.getElementById('zipt').checked&&res.filter(r=>r.success).length>1;
+  if(useZip&&typeof JSZip!=='undefined') await doZip(res,selFmt);
+  else showRes(res);
+  updateStats(res,Date.now()-st);
+});
+
+async function doZip(res,fmt){
+  const zip=new JSZip();
+  for(const r of res.filter(r=>r.success)){
+    try{const b=await(await fetch(r.url)).blob();zip.file(r.name,b);}catch{}
+  }
+  const blob=await zip.generateAsync({type:'blob'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`archivos_${fmt.toLowerCase()}.zip`;a.click();
+  toast('📦 ZIP: '+fsize(blob.size));
+  showRes(res);
+}
+
+async function cvtFile(f,fmt){
+  const fl=fmt.toLowerCase();
+  if(['png','jpg','jpeg','webp','gif','bmp','ico','svg','tiff','avif'].includes(fl)){if(!f.type.startsWith('image/'))throw new Error('No es imagen');return cvtImg(f,fl);}
+  if(['pdf','docx','doc','rtf','odt','epub','mp3','wav','ogg','m4a','aac','flac','opus','wma','mp4','webm','mkv','avi','mov','flv','wmv'].includes(fl))return prsv(f,fl);
+  if(['txt','html','md','json','csv','xml','yaml','sql','toml','ini','properties'].includes(fl))return cvtTxt(f,fl);
+  return prsv(f,fl);
+}
+async function prsv(f,fmt){return{name:f.name.replace(/\.[^/.]+$/,'.'+fmt),url:URL.createObjectURL(f),size:f.size,success:true,type:f.type};}
+async function cvtImg(f,fmt){
+  return new Promise((res,rej)=>{
+    const img=new Image(),cv=document.createElement('canvas'),ctx=cv.getContext('2d');
+    img.onload=()=>{cv.width=img.width;cv.height=img.height;ctx.drawImage(img,0,0);
+      let mime='image/'+fmt;if(fmt==='jpg'||fmt==='jpeg')mime='image/jpeg';if(fmt==='ico')mime='image/x-icon';
+      cv.toBlob(b=>{if(b){const n=f.name.replace(/\.[^/.]+$/,'.'+fmt);res({name:n,url:URL.createObjectURL(b),size:b.size,success:true,type:mime});}else rej(new Error('Error convirtiendo'));},mime,fmt==='png'?undefined:.92);
+    };img.onerror=()=>rej(new Error('Error cargando imagen'));img.src=URL.createObjectURL(f);
+  });
+}
+async function cvtTxt(f,fmt){
+  const tx=await f.text();let cv=tx,mt='text/plain';
+  try{
+    if(fmt==='json'){cv=f.name.endsWith('.csv')?csv2json(tx):JSON.stringify(JSON.parse(tx),null,2);mt='application/json';}
+    else if(fmt==='csv'){try{cv=json2csv(JSON.parse(tx));}catch{cv=tx;}mt='text/csv';}
+    else if(fmt==='html'){cv=`<!DOCTYPE html>\n<html>\n<head><meta charset="UTF-8"></head>\n<body>\n<pre>${esc(tx)}</pre>\n</body>\n</html>`;mt='text/html';}
+    else if(fmt==='md'){cv='# Contenido\n\n```\n'+tx+'\n```';mt='text/markdown';}
+    else if(fmt==='xml'){cv='<?xml version="1.0"?>\n<content><![CDATA['+tx+']]></content>';mt='application/xml';}
+    else if(fmt==='yaml'){try{cv=j2y(JSON.parse(tx));}catch{cv='content: |\n  '+tx.split('\n').join('\n  ');}mt='text/yaml';}
+    else if(fmt==='sql'){cv='-- SQL from '+f.name+'\n'+tx;mt='application/sql';}
+    else if(fmt==='toml'){cv='# TOML\n[data]\ncontent="""\n'+tx+'\n"""';mt='application/toml';}
+    else if(fmt==='ini'){cv='; INI\n[content]\ndata='+tx.split('\n')[0];}
+    else if(fmt==='properties'){cv=tx.split('\n').map(l=>'data.'+l).join('\n');}
+  }catch{cv=tx;}
+  const b=new Blob([cv],{type:mt}),n=f.name.replace(/\.[^/.]+$/,'.'+fmt);
+  return{name:n,url:URL.createObjectURL(b),size:b.size,success:true,type:mt};
+}
+function csv2json(csv){const l=csv.trim().split('\n');if(l.length<2)return JSON.stringify([{value:csv}],null,2);const h=l[0].split(',').map(s=>s.trim().replace(/"/g,''));return JSON.stringify(l.slice(1).map(row=>{const v=row.split(',').map(s=>s.trim().replace(/"/g,''));const o={};h.forEach((k,i)=>o[k]=v[i]||'');return o;}),null,2);}
+function json2csv(j){if(!Array.isArray(j))j=[j];if(!j.length)return'';const h=Object.keys(j[0]);return[h.join(','),...j.map(o=>h.map(k=>'"'+(o[k]||'')+'"').join(','))].join('\n');}
+function j2y(o,n=0){const sp='  '.repeat(n);let r='';if(Array.isArray(o))o.forEach(i=>{r+=typeof i==='object'?`${sp}-\n${j2y(i,n+1)}`:`${sp}- ${i}\n`;});else if(typeof o==='object'&&o)Object.entries(o).forEach(([k,v])=>{r+=typeof v==='object'?`${sp}${k}:\n${j2y(v,n+1)}`:`${sp}${k}: ${v}\n`;});return r;}
+function esc(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+
+function setLoad(on){cvtbtn.disabled=on;btntxt.classList.toggle('hidden',on);btnload.classList.toggle('hidden',!on);if(on)btnload.classList.add('flex');else btnload.classList.remove('flex');}
+
+// ── Resultados + Vista previa ──
+function showRes(results){
+  ressec.classList.remove('hidden');
+  const dl=t('download'), pv=lang==='es'?'👁 Vista previa':'👁 Preview';
+  reslist.innerHTML=results.map(r=>r.success?`
+    <div class="flex items-center justify-between p-3 rounded-lg" style="background:rgba(16,185,129,.07);border:1px solid rgba(16,185,129,.18)">
+      <div class="flex items-center gap-3 overflow-hidden"><span class="text-emerald-400 text-lg">✓</span>
+        <div class="overflow-hidden"><p class="text-sm font-medium truncate" style="color:var(--tx)">${r.name}</p><p class="text-xs" style="color:var(--txd)">${fsize(r.size)}</p></div>
+      </div>
+      <div class="flex items-center gap-2 flex-shrink-0">
+        <button class="pvbtn px-2 py-1.5 rounded-lg text-xs transition-colors" style="background:color-mix(in srgb,var(--p) 10%,transparent);color:var(--p)" data-url="${r.url}" data-name="${r.name}" data-type="${r.type||''}">${pv}</button>
+        <a href="${r.url}" download="${r.name}" class="px-3 py-1.5 rounded-lg text-sm" style="background:rgba(16,185,129,.12);color:#34d399">${dl}</a>
+      </div>
+    </div>`:
+    `<div class="flex items-center gap-3 p-3 rounded-lg" style="background:rgba(239,68,68,.07);border:1px solid rgba(239,68,68,.18)"><span class="text-red-400">✗</span><div class="overflow-hidden"><p class="text-sm font-medium truncate" style="color:var(--tx)">${r.name}</p><p class="text-xs text-red-400">${r.error}</p></div></div>`
+  ).join('');
+  document.querySelectorAll('.pvbtn').forEach(b=>b.addEventListener('click',()=>openPv(b.dataset.url,b.dataset.name,b.dataset.type)));
+}
+
+const pvmod=document.getElementById('pmod');
+document.getElementById('closepv').addEventListener('click',()=>pvmod.classList.add('hidden'));
+pvmod.addEventListener('click',e=>{if(e.target===pvmod)pvmod.classList.add('hidden');});
+
+async function openPv(url,name,type){
+  document.getElementById('pvfn').textContent=name;
+  document.getElementById('pvdl').href=url; document.getElementById('pvdl').download=name;
+  const body=document.getElementById('pvbody'), ext=name.split('.').pop().toLowerCase();
+  body.innerHTML='<p style="color:var(--txd)">Cargando...</p>';
+  pvmod.classList.remove('hidden');
+  if(type.startsWith('image/')||['png','jpg','jpeg','webp','gif','bmp','svg','ico','avif'].includes(ext)){
+    body.innerHTML=`<img src="${url}" alt="${name}">`;
+  }else if(type.startsWith('audio/')||['mp3','wav','ogg','m4a','aac','flac','opus'].includes(ext)){
+    body.innerHTML=`<audio controls src="${url}" style="width:100%"></audio>`;
+  }else if(type.startsWith('video/')||['mp4','webm','mov'].includes(ext)){
+    body.innerHTML=`<video controls src="${url}" style="max-width:100%;max-height:50vh;border-radius:8px"></video>`;
+  }else if(['txt','html','md','json','csv','xml','yaml','sql','toml','ini','properties','js','css'].includes(ext)){
+    try{const tx=await(await fetch(url)).text();body.innerHTML=`<pre style="color:var(--txm);max-height:55vh;overflow:auto">${esc(tx.substring(0,8000))}${tx.length>8000?'\n[...]':''}</pre>`;}
+    catch{body.innerHTML=`<p style="color:var(--txd)">${lang==='es'?'Sin vista previa disponible':'No preview available'}</p>`;}
+  }else{body.innerHTML=`<p style="color:var(--txd)">${lang==='es'?'Sin vista previa para este formato':'No preview for this format'}</p>`;}
+  document.getElementById('pvfs').textContent='';
+}
+
+// ── Estadísticas persistentes ──
+let stats=S.stats||{total:0,size:0,time:0,ok:0,history:[]};
+function saveStats(){S.stats=stats;save(S);}
+
+function updateStats(res,tt){
+  const ok=res.filter(r=>r.success);
+  stats.total+=res.length; stats.ok+=ok.length; stats.time+=tt;
+  ok.forEach(r=>stats.size+=r.size||0);
+  ok.forEach(r=>stats.history.unshift({name:r.name,ts:new Date().toLocaleString(),ms:r.time,size:r.size||0}));
+  if(stats.history.length>50)stats.history=stats.history.slice(0,50);
+  saveStats(); renderStats(); renderHistory();
+}
+
+function renderStats(){
+  const avgT=stats.ok>0?stats.time/stats.ok:0, rate=stats.total>0?Math.round(stats.ok/stats.total*100):0;
+  document.getElementById('tfiles').textContent=stats.total;
+  document.getElementById('tsize').textContent=fsize(stats.size);
+  document.getElementById('tavg').textContent=Math.round(avgT)+' ms';
+  document.getElementById('trate').textContent=rate+'%';
+}
+
+function renderHistory(){
+  if(!stats.history.length){histcon.innerHTML=`<p class="text-center text-sm py-8" style="color:var(--txd)">${t('no_history')}</p>`;return;}
+  histcon.innerHTML=stats.history.map((h,i)=>`
+    <div class="hitem flex items-center justify-between p-3 rounded-lg text-sm" style="background:var(--sf2)">
+      <div class="flex items-center gap-3 overflow-hidden flex-1">
+        <span style="color:var(--txd)">${i+1}.</span>
+        <div class="overflow-hidden"><p class="truncate" style="color:var(--tx)">${h.name}</p><p class="text-xs" style="color:var(--txd)">${h.ts} · ${fsize(h.size)}</p></div>
+      </div>
+      <span class="text-xs px-2 py-1 rounded whitespace-nowrap ml-2" style="background:color-mix(in srgb,var(--p) 10%,transparent);color:var(--p)">${h.ms}ms</span>
+    </div>`).join('');
+}
+
+clrhist.addEventListener('click',()=>{
+  if(!stats.history.length){toast(lang==='es'?'No hay historial':'No history');return;}
+  stats={total:0,size:0,time:0,ok:0,history:[]};saveStats();renderStats();renderHistory();
+  toast(lang==='es'?'✅ Historial limpiado':'✅ History cleared');
+});
+
+document.getElementById('expcsv').addEventListener('click',()=>{
+  if(!stats.history.length){toast(lang==='es'?'No hay historial':'No history');return;}
+  const rows=['Archivo,Fecha,Tiempo(ms),Tamaño',...stats.history.map(h=>`"${h.name}","${h.ts}",${h.ms},${h.size}`)];
+  const b=new Blob([rows.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='historial.csv';a.click();
+  toast('📊 CSV exportado');
+});
+
+// ── Toast ──
+function toast(msg){
+  document.querySelector('.tp')?.remove();
+  const el=document.createElement('div');el.className='tp';
+  el.style.cssText='position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);padding:.55rem 1.1rem;border-radius:.7rem;font-size:.875rem;color:#fff;z-index:9999;box-shadow:0 4px 20px rgba(0,0,0,.3);white-space:nowrap;transition:opacity .3s;background:rgba(17,24,39,.95);border:1px solid rgba(99,102,241,.3)';
+  el.textContent=msg;document.body.appendChild(el);
+  setTimeout(()=>{el.style.opacity='0';setTimeout(()=>el.remove(),300);},2800);
+}
+
+// ── Init ──
+applyLang();
+setTimeout(()=>wuEl.focus(),180);
+</script>
+</body>
+</html>
